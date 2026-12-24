@@ -37,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.10</p>
+<p>Versión v1.11</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -57,6 +57,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <li><b>“¿cuánto es 125 grados centígrados a fahrenheit?”</b>: temperatura</li>
 <li><b>“¿cuántos metros hay en 1 kilómetro?”</b>: peso, distancia y volumen</li>
 <li><b>“¿cuántos bar son 32 libras de presión?”</b>: presión</li>
+<li><b>“¿cuántos metros cuadrados hay en 2 hectáreas?”</b>: área, volumen, velocidad, tiempo, potencia y datos</li>
 <li><b>“deshacer”</b>: quitar el último número</li>
 <li><b>“borrar”</b>: vaciar la cuenta</li>
 <li><b>“nueva cuenta”</b>: empezar en cero</li>
@@ -134,10 +135,36 @@ const UNI=[
 ['kilos','P',1,'kilos?|kilogramos?|kg'],['toneladas','P',1000,'toneladas?'],['libras','P',.45359237,'libras?|lbs?'],['gramos','P',.001,'gramos?'],['onzas','P',.028349523,'onzas?'],
 ['metros','L',1,'metros?|m'],['kilómetros','L',1000,'kilometros?|km'],['centímetros','L',.01,'centimetros?|cm'],['millas','L',1609.344,'millas?'],['pies','L',.3048,'pies?'],['pulgadas','L',.0254,'pulgadas?'],
 ['libras de presión (PSI)','R',6894.757,'psi'],['megapascales (MPa)','R',1e6,'megapascal(?:es)?|mpa'],['bar','R',100000,'bar(?:es)?'],['kilopascales','R',1000,'kilopascal(?:es)?|kpa'],['atmósferas','R',101325,'atmosferas?'],['kilos por centímetro cuadrado','R',98066.5,'kgcm'],
+['milímetros','L',0.001,'milimetros?|mm'],
+['yardas','L',0.9144,'yardas?'],
+['metros cuadrados','A',1,'mcua'],
+['pies cuadrados','A',0.09290304,'picua'],
+['hectáreas','A',10000,'hectareas?'],
+['mililitros','V',0.001,'mililitros?|ml'],
+['metros cúbicos','V',1000,'mcub'],
+['tazas','V',0.24,'tazas?'],
+['cucharadas','V',0.015,'cucharadas?'],
+['kilómetros por hora','S',0.2777777777777778,'kmh'],
+['millas por hora','S',0.44704,'mph'],
+['metros por segundo','S',1,'mps'],
+['segundos','H',1,'segundos?'],
+['minutos','H',60,'minutos?'],
+['horas','H',3600,'horas?'],
+['días','H',86400,'dias?'],
+['caballos de fuerza (HP)','W',745.699872,'hp'],
+['kilovatios','W',1000,'kilovatios?|kilowatts?|kw'],
+['megabytes','D',1,'megabytes?|megas?|mb'],
+['gigabytes','D',1024,'gigabytes?|gigas?|gb'],
+['terabytes','D',1048576,'terabytes?|teras?|tb'],
+['arrobas','P',11.502,'arrobas?'],
+['quintales','P',46.009,'quintal(?:es)?'],
 ['litros','V',1,'litros?'],['galones','V',3.785411784,'galon(?:es)?']];
 function numeros(t){captura=[];calcular(t);const r=captura;captura=null;return r}
 function dar(n,frase){$('res').textContent=fmt(n);aviso(frase)}
+const FRASES=[[/metros? cuadrados?|\bm2\b|m²/g,'mcua'],[/pies? cuadrados?/g,'picua'],[/metros? cubicos?|\bm3\b|m³/g,'mcub'],
+[/(?:kilometros?|km) por hora|\bkm ?\/ ?h\b/g,'kmh'],[/millas? por hora/g,'mph'],[/metros? por segundo|\bm ?\/ ?s\b/g,'mps'],[/caballos?(?: de (?:fuerza|potencia))?/g,'hp']];
 function extra(p){
+  for(const [r,t] of FRASES)p=p.replace(r,t);
   p=p.replace(/mega pascal/g,'megapascal').replace(/(?:libras?|lbs?) (?:de presion|por pulgada cuadrada)/g,'psi').replace(/(?:kilos?|kilogramos?|kg) por centimetro cuadrado/g,'kgcm');
   if(/\b(psi|bar|bares|kpa|mpa|megapascal|megapascales|kilopascal|kilopascales|atmosferas?|kgcm)\b/.test(p))p=p.replace(/\b(libras?|lbs?)\b/g,'psi');
   if(/cuant|convert/.test(p))p=p.replace(/\b(un|una)\b/g,'1');
