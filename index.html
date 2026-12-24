@@ -37,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.5</p>
+<p>Versión v1.6</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -53,6 +53,9 @@ header{display:flex;justify-content:space-between;align-items:center}
 <li><b>“por 2”</b>: multiplicar</li>
 <li><b>“entre 4”</b>: dividir</li>
 <li><b>“total”</b>: oír el resultado</li>
+<li><b>“calcular el área de 10 metros por 17 metros”</b>: metros cuadrados</li>
+<li><b>“convertir 25 centígrados a fahrenheit”</b>: temperatura</li>
+<li><b>“convertir 10 libras a kilos”</b>: peso, distancia y volumen</li>
 <li><b>“deshacer”</b>: quitar el último número</li>
 <li><b>“borrar”</b>: vaciar la cuenta</li>
 <li><b>“nueva cuenta”</b>: empezar en cero</li>
@@ -83,7 +86,9 @@ function decir(t){
   u.onend=u.onerror=()=>setTimeout(()=>{hablando=false;escuchar()},400);
   speechSynthesis.speak(u);
 }
+let captura=null;
 function agregar(n){
+  if(captura){captura.push(n);return}
   if(cerrado){actual='';pasos=[];cerrado=false}
   if(op=='÷'&&n===0){decir('No se puede dividir entre cero');$('estado').textContent='No se puede dividir entre cero.';op='+';return}
   pasos.push({op,n});op='+';pintar();
@@ -123,6 +128,37 @@ function preguntar(){
   if(!n.length){aviso('No tienes cuentas guardadas');return}
   pideCuenta=true;aviso('¿Reanudar qué cuenta? Tienes: '+n.join(', '));
 }
+const UNI=[
+['grados celsius','T','C','celsius|centigrados?'],['grados fahrenheit','T','F','fah?renh?eit|farh?en\\w*|faren\\w*'],['kelvin','T','K','kelvin'],
+['kilos','P',1,'kilos?|kilogramos?|kg'],['libras','P',.45359237,'libras?|lbs?'],['gramos','P',.001,'gramos?'],['onzas','P',.028349523,'onzas?'],
+['metros','L',1,'metros?|m'],['kilómetros','L',1000,'kilometros?|km'],['centímetros','L',.01,'centimetros?|cm'],['millas','L',1609.344,'millas?'],['pies','L',.3048,'pies?'],['pulgadas','L',.0254,'pulgadas?'],
+['litros','V',1,'litros?'],['galones','V',3.785411784,'galon(?:es)?']];
+function numeros(t){captura=[];calcular(t);const r=captura;captura=null;return r}
+function dar(n,frase){$('res').textContent=fmt(n);aviso(frase)}
+function extra(p){
+  p=p.replace(/° ?c\b/g,' celsius ').replace(/° ?f\b/g,' fahrenheit ');
+  const u=[];
+  for(const x of UNI)for(const m of p.matchAll(new RegExp('(?<![a-z])(?:'+x[3]+')(?![a-z])','g')))u.push({i:m.index,x});
+  u.sort((a,b)=>a.i-b.i);
+  if(/\barea\b/.test(p)){
+    const n=p.split(/\barea\b/)[1].split(/\bpor\b|\bx\b|×|\*/).flatMap(numeros);
+    if(n.length!=2){aviso('Dime las dos medidas en una sola frase, por ejemplo: área de 10 metros por 17 metros');return true}
+    const l=u.filter(e=>e.x[1]=='L').map(e=>e.x[0]),nom=l[0]||'metros';
+    if(l.some(v=>v!=nom)){aviso('Usa la misma unidad en las dos medidas');return true}
+    const r=n[0]*n[1];dar(r,'El área es '+fmt(r)+' '+nom+' cuadrados');return true;
+  }
+  const num=p.search(/\d|\b(un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|\w+enta|cien|ciento|mil|cero|medio)\b/);
+  if(u.length<2||num<0)return false;
+  const de=u.find(e=>e.i>num)||u[0],a=u.find(e=>e.x!=de.x&&e.x[1]==de.x[1]);
+  if(!a){aviso('No puedo convertir entre esas unidades');return true}
+  const n=numeros(p.slice(num,de.i>num?de.i:undefined))[0];
+  if(n===undefined){aviso('No entendí el número');return true}
+  const v=/\bmenos\b|-\s*\d|bajo cero/.test(p)?-n:n;
+  let r;
+  if(de.x[1]=='T'){const c=de.x[2]=='F'?(v-32)*5/9:de.x[2]=='K'?v-273.15:v;r=a.x[2]=='F'?c*9/5+32:a.x[2]=='K'?c+273.15:c}
+  else r=v*de.x[2]/a.x[2];
+  r=+r.toFixed(2);dar(r,fmt(v)+' '+de.x[0]+' son '+fmt(r)+' '+a.x[0]);return true;
+}
 function procesar(texto){
   const p=plano(texto);
   const f=p.match(/\b(parar|para|pare|paren|detener|detente|stop|cerrar|cierra|cierre|serrar)(?: el microfono| la calculadora| la aplicacion| la app| app)?$/);
@@ -135,6 +171,7 @@ function procesar(texto){
   if(/\b(nueva cuenta|cuenta nueva)$/.test(p)){
     pide=pideCuenta=false;pasos=[];actual='';op='+';cerrado=false;pintar();aviso('Cuenta nueva, en cero');return;
   }
+  if(!pide&&!pideCuenta&&!/\b(guardar|guarda|reanudar|reanuda)\b/.test(p)&&extra(p))return;
   if(pideCuenta){
     pideCuenta=false;if(p=='cancelar')return;
     const n=p.replace(/^(?:re[a]?nuda[r]? )?(?:la )?(?:cuenta )?/,'');
