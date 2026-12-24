@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora por voz</title>
+<meta name="claude:search" content="Calculadora en español que se maneja hablando: se dictan números y operaciones y al decir total lee el resultado en voz alta. Parece la cinta de una sumadora, con un botón grande para el micrófono.">
+<style>
+:root{--bg:#dfe7e4;--tape:#fff;--ink:#14322d;--soft:#587069;--key:#0d6b57;--on:#fff;--red:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1f1c;--tape:#172e29;--ink:#e6f2ee;--soft:#98b3ab;--key:#4fd1ac;--on:#08231c;--red:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1f1c;--tape:#172e29;--ink:#e6f2ee;--soft:#98b3ab;--key:#4fd1ac;--on:#08231c;--red:#ff8a80;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:1rem}
+h1{font-size:1.3rem;margin:0 0 .5rem}
+#cinta{background:var(--tape);padding:1rem;height:16rem;overflow:auto;list-style:none;margin:0;font-size:1.4rem;text-align:right;font-variant-numeric:tabular-nums}
+#res{background:var(--tape);border-top:3px double var(--ink);padding:.5rem 1rem;text-align:right;font-size:2.6rem;font-weight:700;overflow-wrap:anywhere}
+button,input{font:inherit;border-radius:.6rem;padding:.7rem 1rem}
+button{border:0;background:var(--key);color:var(--on);font-weight:600;cursor:pointer}
+#mic{width:100%;font-size:1.3rem;padding:1.2rem;margin-top:1rem;border-radius:3rem}
+#mic.on{background:var(--red);color:var(--tape)}
+#estado{color:var(--soft);min-height:3em;text-align:center}
+.fila{display:flex;gap:.5rem}
+input{flex:1;min-width:0;border:1px solid var(--soft);background:var(--tape);color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+p{font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Calculadora por voz</h1>
+<ol id="cinta" aria-label="Operaciones"></ol>
+<div id="res" aria-live="polite">0</div>
+<button id="mic">Tocar para hablar</button>
+<div id="estado">Di: “suma 50, más 50, total”</div>
+<div class="fila"><input id="txt" placeholder="O escribe: 50 más 50 total" aria-label="Escribir operación"><button id="ok">Calcular</button></div>
+<p>También puedes decir “menos”, “por”, “entre”, “deshacer” y “borrar”.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let pasos=[],op='+',cerrado=false,d=null,oyendo=false,hablando=false;
+const U={cero:0,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900};
+const OPS={mas:'+',suma:'+',sumar:'+',sumale:'+','+':'+',menos:'−',resta:'−',restar:'−','-':'−','−':'−',por:'×',multiplica:'×',x:'×','*':'×','×':'×',entre:'÷',dividido:'÷','/':'÷','÷':'÷'};
+const fmt=n=>(+n.toFixed(8)).toLocaleString('es-PE',{maximumFractionDigits:8});
+function calc(){return pasos.reduce((a,p,i)=>i==0?p.n:p.op=='+'?a+p.n:p.op=='−'?a-p.n:p.op=='×'?a*p.n:a/p.n,0)}
+function pintar(total){
+  const c=$('cinta');c.textContent='';
+  pasos.forEach((p,i)=>{const li=document.createElement('li');li.textContent=(i?p.op+' ':'')+fmt(p.n);c.append(li)});
+  c.scrollTop=c.scrollHeight;
+  const r=calc();$('res').textContent=(total?'= ':'')+(isFinite(r)?fmt(r):'Error');
+}
+function decir(t){
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.lang='es-PE';hablando=true;
+  if(d&&oyendo)d.abort();
+  u.onend=u.onerror=()=>setTimeout(()=>{hablando=false;escuchar()},400);
+  speechSynthesis.speak(u);
+}
+function agregar(n){
+  if(cerrado){pasos=[];cerrado=false}
+  if(op=='÷'&&n===0){decir('No se puede dividir entre cero');$('estado').textContent='No se puede dividir entre cero.';op='+';return}
+  pasos.push({op,n});op='+';pintar();
+}
+function numero(s){
+  if(/^\d{1,3}([.,]\d{3})+$/.test(s))return +s.replace(/[.,]/g,'');
+  return +s.replace(/(\d)[,](?=\d{3}\b)/g,'$1').replace(',','.');
+}
+function procesar(texto){
+  const t=texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/\d+(?:[.,]\d+)*|[a-z]+|[+\-−*×\/÷]/g)||[];
+  let millones=0,miles=0,c=0,hay=false,dec=null;
+  const fin=()=>{if(hay){let v=millones+miles+c;if(dec!==null&&dec!=='')v=+(v+'.'+dec);agregar(v)}millones=miles=c=0;hay=false;dec=null};
+  for(let i=0;i<t.length;i++){
+    const w=t[i],sig=t[i+1];
+    if(/^\d/.test(w)){
+      if(dec!==null){dec+=w;continue}
+      if(hay&&!(c==0&&(miles||millones)))fin();
+      c+=numero(w);hay=true;
+    }else if(w in U||((w=='un'||w=='una')&&(sig=='mil'||sig=='millon'))){
+      const v=w in U?U[w]:1;
+      if(dec!==null){dec+=v;continue}
+      const cabe=!hay||(c==0)||(c%100==0&&v<100)||(c%10==0&&c%100>=30&&v<10&&t[i-1]=='y');
+      if(!cabe)fin();
+      c+=v;hay=true;
+    }else if(w=='mil'){miles+=(c||1)*1000;c=0;hay=true}
+    else if(w=='millon'||w=='millones'){millones+=((miles+c)||1)*1e6;miles=c=0;hay=true}
+    else if((w=='coma'||w=='punto')&&hay){dec=''}
+    else if(w=='y'&&hay&&sig in U&&c%100>=30){}
+    else if(w in OPS){fin();if(cerrado){const r=calc();pasos=[{op:'+',n:r}];cerrado=false;pintar()}op=OPS[w]}
+    else if(w=='total'||w=='igual'||w=='resultado'){
+      fin();
+      if(pasos.length){const r=calc();pintar(true);cerrado=true;op='+';decir('El total es '+(+r.toFixed(8)).toString().replace('.',' punto ').replace('-','menos '))}
+    }else if(w=='borrar'||w=='borra'||w=='limpiar'){fin();pasos=[];op='+';cerrado=false;pintar()}
+    else if(w=='deshacer'){fin();pasos.pop();cerrado=false;pintar()}
+    else fin();
+  }
+  fin();
+}
+function manual(){procesar($('txt').value);$('txt').value=''}
+$('ok').onclick=manual;
+$('txt').onkeydown=e=>{if(e.key=='Enter')manual()};
+function boton(){$('mic').textContent=oyendo?'Escuchando… tocar para parar':'Tocar para hablar';$('mic').classList.toggle('on',oyendo)}
+const sinVoz='El micrófono no está disponible aquí. Abre esta página en Google Chrome, o escribe abajo.';
+const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+let activo=true;
+function escuchar(){if(!d||!activo||oyendo||hablando)return;try{d.start()}catch(e){}}
+$('mic').onclick=()=>{
+  if(!d){$('estado').textContent=sinVoz;return}
+  if(oyendo){activo=false;d.stop()}else{activo=true;hablando=false;escuchar()}
+};
+if(R){
+  d=new R();d.lang='es-PE';d.continuous=true;d.interimResults=false;
+  d.onstart=()=>{oyendo=true;boton()};
+  d.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal&&!hablando){$('estado').textContent='Escuché: '+t;procesar(t)}}};
+  d.onerror=e=>{if(e.error=='not-allowed'){activo=false;$('estado').textContent='Permite el micrófono y toca el botón.'}};
+  d.onend=()=>{oyendo=false;boton();setTimeout(escuchar,300)};
+  escuchar();
+}else $('estado').textContent=sinVoz;
+</script>
+</body>
+</html>
