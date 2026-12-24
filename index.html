@@ -37,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.6</p>
+<p>Versión v1.7</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -54,8 +54,8 @@ header{display:flex;justify-content:space-between;align-items:center}
 <li><b>“entre 4”</b>: dividir</li>
 <li><b>“total”</b>: oír el resultado</li>
 <li><b>“calcular el área de 10 metros por 17 metros”</b>: metros cuadrados</li>
-<li><b>“convertir 25 centígrados a fahrenheit”</b>: temperatura</li>
-<li><b>“convertir 10 libras a kilos”</b>: peso, distancia y volumen</li>
+<li><b>“¿cuánto es 125 grados centígrados a fahrenheit?”</b>: temperatura</li>
+<li><b>“¿cuántos metros hay en 1 kilómetro?”</b>: peso, distancia y volumen</li>
 <li><b>“deshacer”</b>: quitar el último número</li>
 <li><b>“borrar”</b>: vaciar la cuenta</li>
 <li><b>“nueva cuenta”</b>: empezar en cero</li>
@@ -129,13 +129,14 @@ function preguntar(){
   pideCuenta=true;aviso('¿Reanudar qué cuenta? Tienes: '+n.join(', '));
 }
 const UNI=[
-['grados celsius','T','C','celsius|centigrados?'],['grados fahrenheit','T','F','fah?renh?eit|farh?en\\w*|faren\\w*'],['kelvin','T','K','kelvin'],
+['grados celsius','T','C','celsius|centigrados?'],['grados fahrenheit','T','F','fah?r\\w*'],['kelvin','T','K','kelvin'],
 ['kilos','P',1,'kilos?|kilogramos?|kg'],['libras','P',.45359237,'libras?|lbs?'],['gramos','P',.001,'gramos?'],['onzas','P',.028349523,'onzas?'],
 ['metros','L',1,'metros?|m'],['kilómetros','L',1000,'kilometros?|km'],['centímetros','L',.01,'centimetros?|cm'],['millas','L',1609.344,'millas?'],['pies','L',.3048,'pies?'],['pulgadas','L',.0254,'pulgadas?'],
 ['litros','V',1,'litros?'],['galones','V',3.785411784,'galon(?:es)?']];
 function numeros(t){captura=[];calcular(t);const r=captura;captura=null;return r}
 function dar(n,frase){$('res').textContent=fmt(n);aviso(frase)}
 function extra(p){
+  if(/cuant|convert/.test(p))p=p.replace(/\b(un|una)\b/g,'1');
   p=p.replace(/° ?c\b/g,' celsius ').replace(/° ?f\b/g,' fahrenheit ');
   const u=[];
   for(const x of UNI)for(const m of p.matchAll(new RegExp('(?<![a-z])(?:'+x[3]+')(?![a-z])','g')))u.push({i:m.index,x});
