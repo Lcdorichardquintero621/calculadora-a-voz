@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calculadora por voz</title>
 <meta name="claude:search" content="Calculadora en español que se maneja hablando: se dictan números y operaciones y al decir total lee el resultado en voz alta. Parece la cinta de una sumadora, con un botón grande para el micrófono.">
+<link rel="manifest" href="manifest.json">
 <style>
 :root{--bg:#dfe7e4;--tape:#fff;--ink:#14322d;--soft:#587069;--key:#0d6b57;--on:#fff;--red:#b3261e;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1f1c;--tape:#172e29;--ink:#e6f2ee;--soft:#98b3ab;--key:#4fd1ac;--on:#08231c;--red:#ff8a80;color-scheme:dark}}
@@ -25,17 +26,26 @@ button{border:0;background:var(--key);color:var(--on);font-weight:600;cursor:poi
 input{flex:1;min-width:0;border:1px solid var(--soft);background:var(--tape);color:var(--ink)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 p{font-size:.95rem}
+header{display:flex;justify-content:space-between;align-items:center}
+#menu{background:var(--tape);padding:.2rem 1rem 1rem;margin-bottom:.8rem;border-radius:.6rem}
+#lista button{margin:0 .4rem .4rem 0}
 </style>
 </head>
 <body>
 <main>
-<h1>Calculadora por voz</h1>
+<header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
+<section id="menu" hidden>
+<p>Versión v1.2</p>
+<button id="instalar">Instalar</button>
+<p id="ayuda"></p>
+<p>Cuentas guardadas:</p><div id="lista"></div>
+</section>
 <ol id="cinta" aria-label="Operaciones"></ol>
 <div id="res" aria-live="polite">0</div>
 <button id="mic">Tocar para hablar</button>
 <div id="estado">Di: “suma 50, más 50, total”</div>
 <div class="fila"><input id="txt" placeholder="O escribe: 50 más 50 total" aria-label="Escribir operación"><button id="ok">Calcular</button></div>
-<p>También puedes decir “menos”, “por”, “entre”, “deshacer” y “borrar”.</p>
+<p>Di “guardar cuenta mercado” y luego “reanudar cuenta mercado”. También puedes decir “menos”, “por”, “entre”, “deshacer” y “borrar”.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -59,7 +69,7 @@ function decir(t){
   speechSynthesis.speak(u);
 }
 function agregar(n){
-  if(cerrado){pasos=[];cerrado=false}
+  if(cerrado){actual='';pasos=[];cerrado=false}
   if(op=='÷'&&n===0){decir('No se puede dividir entre cero');$('estado').textContent='No se puede dividir entre cero.';op='+';return}
   pasos.push({op,n});op='+';pintar();
 }
@@ -67,7 +77,37 @@ function numero(s){
   if(/^\d{1,3}([.,]\d{3})+$/.test(s))return +s.replace(/[.,]/g,'');
   return +s.replace(/(\d)[,](?=\d{3}\b)/g,'$1').replace(',','.');
 }
+const plano=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.!?¿¡]+$/,'').trim();
+const clave=n=>plano(n).split(/\s+/).map(w=>w in U?U[w]:w).join(' ');
+let actual='',pide=false;
+function leer(){try{return JSON.parse(localStorage.getItem('cuentas'))||{}}catch(e){return{}}}
+function aviso(t){$('estado').textContent=t;decir(t)}
+function guardar(n){
+  if(!pasos.length){aviso('No hay nada que guardar');return}
+  n=clave(n||actual);
+  if(!n){pide=true;aviso('¿Qué nombre le pongo?');return}
+  const c=leer();c[n]=pasos;
+  try{localStorage.setItem('cuentas',JSON.stringify(c))}catch(e){aviso('No se pudo guardar');return}
+  actual=n;lista();aviso('Cuenta '+n+' guardada');
+}
+function reanudar(n){
+  const c=leer(),k=clave(n);
+  if(!Object.prototype.hasOwnProperty.call(c,k)){aviso('No encontré la cuenta '+k);return}
+  pasos=c[k];actual=k;op='+';cerrado=false;pintar();aviso('Cuenta '+k+' lista');
+}
+function lista(){
+  const l=$('lista');l.textContent='';
+  Object.keys(leer()).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>reanudar(n);l.append(b)});
+  if(!l.children.length)l.textContent='Ninguna todavía.';
+}
 function procesar(texto){
+  const p=plano(texto);
+  if(pide){pide=false;if(p!='cancelar')guardar(p.replace(/^(ponle |nombre )/,''));return}
+  const m=p.match(/\b(guardar|guarda|reanudar|reanuda)\b(?: la)?(?: cuenta)?(?: como| con el nombre)?\s*(.*)$/);
+  if(m){if(m.index)calcular(p.slice(0,m.index));m[1][0]=='g'?guardar(m[2]):reanudar(m[2]);return}
+  calcular(p);
+}
+function calcular(texto){
   const t=texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/\d+(?:[.,]\d+)*|[a-z]+|[+\-−*×\/÷]/g)||[];
   let millones=0,miles=0,c=0,hay=false,dec=null;
   const fin=()=>{if(hay){let v=millones+miles+c;if(dec!==null&&dec!=='')v=+(v+'.'+dec);agregar(v)}millones=miles=c=0;hay=false;dec=null};
@@ -91,7 +131,7 @@ function procesar(texto){
     else if(w=='total'||w=='igual'||w=='resultado'){
       fin();
       if(pasos.length){const r=calc();pintar(true);cerrado=true;op='+';decir('El total es '+(+r.toFixed(8)).toString().replace('.',' punto ').replace('-','menos '))}
-    }else if(w=='borrar'||w=='borra'||w=='limpiar'){fin();pasos=[];op='+';cerrado=false;pintar()}
+    }else if(w=='borrar'||w=='borra'||w=='limpiar'){fin();pasos=[];actual='';op='+';cerrado=false;pintar()}
     else if(w=='deshacer'){fin();pasos.pop();cerrado=false;pintar()}
     else fin();
   }
@@ -102,18 +142,33 @@ $('ok').onclick=manual;
 $('txt').onkeydown=e=>{if(e.key=='Enter')manual()};
 function boton(){$('mic').textContent=oyendo?'Escuchando… tocar para parar':'Tocar para hablar';$('mic').classList.toggle('on',oyendo)}
 const sinVoz='El micrófono no está disponible aquí. Abre esta página en Google Chrome, o escribe abajo.';
+let aviso_instalar=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();aviso_instalar=e});
+$('gear').onclick=()=>{const m=$('menu');m.hidden=!m.hidden;$('gear').setAttribute('aria-expanded',!m.hidden);lista()};
+$('instalar').onclick=async()=>{
+  if(aviso_instalar){aviso_instalar.prompt();await aviso_instalar.userChoice;aviso_instalar=null}
+  else $('ayuda').textContent='Si ya está instalada, búscala en tu pantalla de inicio. Si no, abre el menú ⋮ de Chrome y elige “Instalar aplicación” o “Agregar a la pantalla principal”.';
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
-let activo=true;
+let activo=true,candado=null,pidiendo=false;
+async function despierta(){
+  if(!activo||candado||pidiendo||!navigator.wakeLock||document.visibilityState!='visible')return;
+  pidiendo=true;
+  try{const c=await navigator.wakeLock.request('screen');candado=c;c.addEventListener('release',()=>{candado=null});if(!activo)c.release()}catch(e){}
+  pidiendo=false;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){despierta();escuchar()}});
 function escuchar(){if(!d||!activo||oyendo||hablando)return;try{d.start()}catch(e){}}
 $('mic').onclick=()=>{
   if(!d){$('estado').textContent=sinVoz;return}
-  if(oyendo){activo=false;d.stop()}else{activo=true;hablando=false;escuchar()}
+  if(oyendo){activo=false;d.stop();if(candado)candado.release()}else{activo=true;hablando=false;escuchar()}
 };
 if(R){
   d=new R();d.lang='es-PE';d.continuous=true;d.interimResults=false;
-  d.onstart=()=>{oyendo=true;boton()};
+  d.onstart=()=>{oyendo=true;boton();despierta()};
   d.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal&&!hablando){$('estado').textContent='Escuché: '+t;procesar(t)}}};
-  d.onerror=e=>{if(e.error=='not-allowed'){activo=false;$('estado').textContent='Permite el micrófono y toca el botón.'}};
+  d.onerror=e=>{if(e.error=='not-allowed'){activo=false;if(candado)candado.release();$('estado').textContent='Permite el micrófono y toca el botón.'}};
   d.onend=()=>{oyendo=false;boton();setTimeout(escuchar,300)};
   escuchar();
 }else $('estado').textContent=sinVoz;
