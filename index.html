@@ -37,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.7</p>
+<p>Versión v1.8</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -130,7 +130,7 @@ function preguntar(){
 }
 const UNI=[
 ['grados celsius','T','C','celsius|centigrados?'],['grados fahrenheit','T','F','fah?r\\w*'],['kelvin','T','K','kelvin'],
-['kilos','P',1,'kilos?|kilogramos?|kg'],['libras','P',.45359237,'libras?|lbs?'],['gramos','P',.001,'gramos?'],['onzas','P',.028349523,'onzas?'],
+['kilos','P',1,'kilos?|kilogramos?|kg'],['toneladas','P',1000,'toneladas?'],['libras','P',.45359237,'libras?|lbs?'],['gramos','P',.001,'gramos?'],['onzas','P',.028349523,'onzas?'],
 ['metros','L',1,'metros?|m'],['kilómetros','L',1000,'kilometros?|km'],['centímetros','L',.01,'centimetros?|cm'],['millas','L',1609.344,'millas?'],['pies','L',.3048,'pies?'],['pulgadas','L',.0254,'pulgadas?'],
 ['litros','V',1,'litros?'],['galones','V',3.785411784,'galon(?:es)?']];
 function numeros(t){captura=[];calcular(t);const r=captura;captura=null;return r}
