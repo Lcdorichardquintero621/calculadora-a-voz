@@ -35,7 +35,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.2</p>
+<p>Versión v1.3</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -45,7 +45,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <button id="mic">Tocar para hablar</button>
 <div id="estado">Di: “suma 50, más 50, total”</div>
 <div class="fila"><input id="txt" placeholder="O escribe: 50 más 50 total" aria-label="Escribir operación"><button id="ok">Calcular</button></div>
-<p>Di “guardar cuenta mercado” y luego “reanudar cuenta mercado”. También puedes decir “menos”, “por”, “entre”, “deshacer” y “borrar”.</p>
+<p>Di “guardar cuenta mercado” y luego “reanudar cuenta mercado”. Di “parar” para apagar el micrófono, “cerrar” para salir o “reanudar” para elegir una cuenta. También puedes decir “menos”, “por”, “entre”, “deshacer” y “borrar”.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -100,11 +100,31 @@ function lista(){
   Object.keys(leer()).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>reanudar(n);l.append(b)});
   if(!l.children.length)l.textContent='Ninguna todavía.';
 }
+let pideCuenta=false;
+function parar(msg){activo=false;pide=pideCuenta=false;if(d&&oyendo)d.stop();if(candado)candado.release();$('estado').textContent=msg}
+function preguntar(){
+  const n=Object.keys(leer());
+  if(!n.length){aviso('No tienes cuentas guardadas');return}
+  pideCuenta=true;aviso('¿Qué cuenta deseas seguir? Tienes: '+n.join(', '));
+}
 function procesar(texto){
   const p=plano(texto);
+  const f=p.match(/\b(parar|detener|cerrar)(?: el microfono| la calculadora| la aplicacion| la app)?$/);
+  if(f&&!pide){
+    if(f.index)calcular(p.slice(0,f.index));
+    if(f[1]=='cerrar'){parar('Calculadora detenida. Ya puedes cerrar la app.');window.close()}
+    else{parar('Micrófono apagado. Toca el botón para volver.');decir('Micrófono apagado')}
+    return;
+  }
+  if(pideCuenta){
+    pideCuenta=false;if(p=='cancelar')return;
+    const n=p.replace(/^(la )?cuenta /,'');reanudar(n);
+    if(!Object.prototype.hasOwnProperty.call(leer(),clave(n)))pideCuenta=true;
+    return;
+  }
   if(pide){pide=false;if(p!='cancelar')guardar(p.replace(/^(ponle |nombre )/,''));return}
   const m=p.match(/\b(guardar|guarda|reanudar|reanuda)\b(?: la)?(?: cuenta)?(?: como| con el nombre)?\s*(.*)$/);
-  if(m){if(m.index)calcular(p.slice(0,m.index));m[1][0]=='g'?guardar(m[2]):reanudar(m[2]);return}
+  if(m){if(m.index)calcular(p.slice(0,m.index));m[1][0]=='g'?guardar(m[2]):m[2]?reanudar(m[2]):preguntar();return}
   calcular(p);
 }
 function calcular(texto){
