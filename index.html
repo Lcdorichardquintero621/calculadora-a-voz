@@ -26,6 +26,8 @@ button{border:0;background:var(--key);color:var(--on);font-weight:600;cursor:poi
 input{flex:1;min-width:0;border:1px solid var(--soft);background:var(--tape);color:var(--ink)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 p{font-size:.95rem}
+#ayudas{list-style:none;padding:0;font-size:.95rem}
+#ayudas li{padding:.3rem 0;border-bottom:1px solid var(--soft)}
 header{display:flex;justify-content:space-between;align-items:center}
 #menu{background:var(--tape);padding:.2rem 1rem 1rem;margin-bottom:.8rem;border-radius:.6rem}
 #lista button{margin:0 .4rem .4rem 0}
@@ -35,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.3</p>
+<p>Versión v1.5</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -45,7 +47,20 @@ header{display:flex;justify-content:space-between;align-items:center}
 <button id="mic">Tocar para hablar</button>
 <div id="estado">Di: “suma 50, más 50, total”</div>
 <div class="fila"><input id="txt" placeholder="O escribe: 50 más 50 total" aria-label="Escribir operación"><button id="ok">Calcular</button></div>
-<p>Di “guardar cuenta mercado” y luego “reanudar cuenta mercado”. Di “parar” para apagar el micrófono, “cerrar” para salir o “reanudar” para elegir una cuenta. También puedes decir “menos”, “por”, “entre”, “deshacer” y “borrar”.</p>
+<ul id="ayudas">
+<li><b>“suma 50, más 50”</b>: sumar</li>
+<li><b>“menos 10”</b>: restar</li>
+<li><b>“por 2”</b>: multiplicar</li>
+<li><b>“entre 4”</b>: dividir</li>
+<li><b>“total”</b>: oír el resultado</li>
+<li><b>“deshacer”</b>: quitar el último número</li>
+<li><b>“borrar”</b>: vaciar la cuenta</li>
+<li><b>“nueva cuenta”</b>: empezar en cero</li>
+<li><b>“guardar cuenta mercado”</b>: guardarla con nombre</li>
+<li><b>“reanudar”</b>: elegir una cuenta guardada</li>
+<li><b>“parar”</b>: apagar el micrófono</li>
+<li><b>“cerrar”</b>: detener y cerrar la app</li>
+</ul>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -102,29 +117,33 @@ function lista(){
 }
 let pideCuenta=false;
 function parar(msg){activo=false;pide=pideCuenta=false;if(d&&oyendo)d.stop();if(candado)candado.release();$('estado').textContent=msg}
+const existe=n=>Object.prototype.hasOwnProperty.call(leer(),clave(n));
 function preguntar(){
   const n=Object.keys(leer());
   if(!n.length){aviso('No tienes cuentas guardadas');return}
-  pideCuenta=true;aviso('¿Qué cuenta deseas seguir? Tienes: '+n.join(', '));
+  pideCuenta=true;aviso('¿Reanudar qué cuenta? Tienes: '+n.join(', '));
 }
 function procesar(texto){
   const p=plano(texto);
-  const f=p.match(/\b(parar|detener|cerrar)(?: el microfono| la calculadora| la aplicacion| la app)?$/);
-  if(f&&!pide){
-    if(f.index)calcular(p.slice(0,f.index));
-    if(f[1]=='cerrar'){parar('Calculadora detenida. Ya puedes cerrar la app.');window.close()}
+  const f=p.match(/\b(parar|para|pare|paren|detener|detente|stop|cerrar|cierra|cierre|serrar)(?: el microfono| la calculadora| la aplicacion| la app| app)?$/);
+  if(f){
+    if(f.index&&!pide&&!pideCuenta)calcular(p.slice(0,f.index));
+    if(/^(c|serr)/.test(f[1])){parar('Calculadora detenida. Ya puedes cerrar la app.');decir('Calculadora detenida');window.close()}
     else{parar('Micrófono apagado. Toca el botón para volver.');decir('Micrófono apagado')}
     return;
   }
+  if(/\b(nueva cuenta|cuenta nueva)$/.test(p)){
+    pide=pideCuenta=false;pasos=[];actual='';op='+';cerrado=false;pintar();aviso('Cuenta nueva, en cero');return;
+  }
   if(pideCuenta){
     pideCuenta=false;if(p=='cancelar')return;
-    const n=p.replace(/^(la )?cuenta /,'');reanudar(n);
-    if(!Object.prototype.hasOwnProperty.call(leer(),clave(n)))pideCuenta=true;
+    const n=p.replace(/^(?:re[a]?nuda[r]? )?(?:la )?(?:cuenta )?/,'');
+    if(existe(n))reanudar(n);else preguntar();
     return;
   }
   if(pide){pide=false;if(p!='cancelar')guardar(p.replace(/^(ponle |nombre )/,''));return}
-  const m=p.match(/\b(guardar|guarda|reanudar|reanuda)\b(?: la)?(?: cuenta)?(?: como| con el nombre)?\s*(.*)$/);
-  if(m){if(m.index)calcular(p.slice(0,m.index));m[1][0]=='g'?guardar(m[2]):m[2]?reanudar(m[2]):preguntar();return}
+  const m=p.match(/\b(guardar|guarda|reanudar|reanuda|renudar)\b(?: la| una| las)?(?: cuentas?\b)?(?: como| con el nombre)?\s*(.*)$/);
+  if(m){if(m.index)calcular(p.slice(0,m.index));m[1][0]=='g'?guardar(m[2]):existe(m[2])?reanudar(m[2]):preguntar();return}
   calcular(p);
 }
 function calcular(texto){
