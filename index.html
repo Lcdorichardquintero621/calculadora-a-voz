@@ -37,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <main>
 <header><h1>Calculadora por voz</h1><button id="gear" aria-label="Ajustes" aria-expanded="false">⚙️</button></header>
 <section id="menu" hidden>
-<p>Versión v1.8</p>
+<p>Versión v1.10</p>
 <button id="instalar">Instalar</button>
 <p id="ayuda"></p>
 <p>Cuentas guardadas:</p><div id="lista"></div>
@@ -56,6 +56,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 <li><b>“calcular el área de 10 metros por 17 metros”</b>: metros cuadrados</li>
 <li><b>“¿cuánto es 125 grados centígrados a fahrenheit?”</b>: temperatura</li>
 <li><b>“¿cuántos metros hay en 1 kilómetro?”</b>: peso, distancia y volumen</li>
+<li><b>“¿cuántos bar son 32 libras de presión?”</b>: presión</li>
 <li><b>“deshacer”</b>: quitar el último número</li>
 <li><b>“borrar”</b>: vaciar la cuenta</li>
 <li><b>“nueva cuenta”</b>: empezar en cero</li>
@@ -132,10 +133,13 @@ const UNI=[
 ['grados celsius','T','C','celsius|centigrados?'],['grados fahrenheit','T','F','fah?r\\w*'],['kelvin','T','K','kelvin'],
 ['kilos','P',1,'kilos?|kilogramos?|kg'],['toneladas','P',1000,'toneladas?'],['libras','P',.45359237,'libras?|lbs?'],['gramos','P',.001,'gramos?'],['onzas','P',.028349523,'onzas?'],
 ['metros','L',1,'metros?|m'],['kilómetros','L',1000,'kilometros?|km'],['centímetros','L',.01,'centimetros?|cm'],['millas','L',1609.344,'millas?'],['pies','L',.3048,'pies?'],['pulgadas','L',.0254,'pulgadas?'],
+['libras de presión (PSI)','R',6894.757,'psi'],['megapascales (MPa)','R',1e6,'megapascal(?:es)?|mpa'],['bar','R',100000,'bar(?:es)?'],['kilopascales','R',1000,'kilopascal(?:es)?|kpa'],['atmósferas','R',101325,'atmosferas?'],['kilos por centímetro cuadrado','R',98066.5,'kgcm'],
 ['litros','V',1,'litros?'],['galones','V',3.785411784,'galon(?:es)?']];
 function numeros(t){captura=[];calcular(t);const r=captura;captura=null;return r}
 function dar(n,frase){$('res').textContent=fmt(n);aviso(frase)}
 function extra(p){
+  p=p.replace(/mega pascal/g,'megapascal').replace(/(?:libras?|lbs?) (?:de presion|por pulgada cuadrada)/g,'psi').replace(/(?:kilos?|kilogramos?|kg) por centimetro cuadrado/g,'kgcm');
+  if(/\b(psi|bar|bares|kpa|mpa|megapascal|megapascales|kilopascal|kilopascales|atmosferas?|kgcm)\b/.test(p))p=p.replace(/\b(libras?|lbs?)\b/g,'psi');
   if(/cuant|convert/.test(p))p=p.replace(/\b(un|una)\b/g,'1');
   p=p.replace(/° ?c\b/g,' celsius ').replace(/° ?f\b/g,' fahrenheit ');
   const u=[];
